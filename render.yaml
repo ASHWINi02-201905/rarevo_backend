@@ -1,31 +1,45 @@
+
 services:
   - type: web
     name: rarevo-backend
     runtime: node
     plan: free
+
     buildCommand: npm ci && npm run build
-    # Free Render services do not support pre-deploy commands or persistent disks.
-    # Initialize the Neon schema and create the first admin idempotently at startup.
+
+    # Initialize database tables, create the first admin,
+    # then start the Rarevo backend.
     startCommand: npm run db:init && npm run admin:create && npm start
+
     healthCheckPath: /api/health
+
     envVars:
       - key: DATABASE_URL
         sync: false
+
       - key: JWT_SECRET
         generateValue: true
+
       - key: ADMIN_EMAIL
         sync: false
+
       - key: ADMIN_PASSWORD
         sync: false
+
       - key: CORS_ORIGINS
         sync: false
+
       - key: PUBLIC_URL
         sync: false
+
       - key: ADMIN_URL
         sync: false
+
       - key: RAZORPAY_KEY_ID
         sync: false
+
       - key: RAZORPAY_KEY_SECRET
         sync: false
+
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false

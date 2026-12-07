@@ -1,0 +1,101 @@
+-- RAREVO database schema (PostgreSQL / Neon). Safe to run more than once.
+
+CREATE TABLE IF NOT EXISTS products (
+  id          TEXT PRIMARY KEY,
+  handle      TEXT NOT NULL UNIQUE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  sku         TEXT NOT NULL DEFAULT '',
+  category    TEXT NOT NULL,
+  price       INTEGER NOT NULL CHECK (price > 0),
+  mrp         INTEGER NOT NULL DEFAULT 0,
+  stock       INTEGER CHECK (stock IS NULL OR stock >= 0),  -- NULL = unlimited
+  status      TEXT NOT NULL DEFAULT 'published',
+  is_new      BOOLEAN NOT NULL DEFAULT TRUE,
+  aspect      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  images      JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at  BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS products_status_created_idx ON products (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS users (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  email       TEXT NOT NULL UNIQUE,
+  password    TEXT NOT NULL,
+  created_at  BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admins (
+  id           TEXT PRIMARY KEY,
+  name         TEXT NOT NULL,
+  email        TEXT NOT NULL UNIQUE,
+  password     TEXT NOT NULL,
+  must_change  BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at   BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id          TEXT PRIMARY KEY,
+  admin_id    TEXT NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
+  created_at  BIGINT NOT NULL,
+  exp         BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_admin_idx ON sessions (admin_id);
+
+CREATE TABLE IF NOT EXISTS resets (
+  hash        TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL,
+  account_id  TEXT NOT NULL,
+  exp         BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT,
+  customer_name   TEXT NOT NULL DEFAULT '',
+  customer_email  TEXT NOT NULL DEFAULT '',
+  shipping        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  payment         TEXT NOT NULL DEFAULT '',
+  items           JSONB NOT NULL DEFAULT '[]'::jsonb,
+  subtotal        INTEGER NOT NULL DEFAULT 0,
+  discount        INTEGER NOT NULL DEFAULT 0,
+  shipping_fee    INTEGER NOT NULL DEFAULT 0,
+  total           INTEGER NOT NULL DEFAULT 0,
+  promo           TEXT NOT NULL DEFAULT '',
+  status          TEXT NOT NULL DEFAULT 'placed',
+  created_at      BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
+
+-- Payments (safe to re-run)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status     TEXT   NOT NULL DEFAULT 'pending';  -- pending | paid | cod | failed | refunded | refund_due
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_provider   TEXT   NOT NULL DEFAULT '';         -- razorpay | cod | manual
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gateway_order_id   TEXT   NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gateway_payment_id TEXT   NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at            BIGINT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS source             TEXT   NOT NULL DEFAULT 'store';    -- store | admin
+CREATE INDEX IF NOT EXISTS orders_gateway_idx ON orders (gateway_order_id);
+
+-- Best seller / trending flags (set from the admin panel)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS best_seller BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS trending    BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- One-time: the old fixed "Tops" category was merged into Dresses (runs only before the categories table exists)
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'categories') THEN
+    UPDATE products SET category = 'Dresses' WHERE category = 'Tops';
+  END IF;
+END $$;
+
+-- Categories are managed from the admin panel
+CREATE TABLE IF NOT EXISTS categories (
+  name        TEXT PRIMARY KEY,
+  position    INTEGER NOT NULL DEFAULT 0,
+  created_at  BIGINT NOT NULL DEFAULT 0
+);
+INSERT INTO categories (name, position, created_at) VALUES ('Handbags', 1, 0), ('Dresses', 2, 0) ON CONFLICT DO NOTHING;
+-- keep any category already used by a product
+INSERT INTO categories (name, position, created_at)
+  SELECT DISTINCT category, 99, 0 FROM products ON CONFLICT DO NOTHING;

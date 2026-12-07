@@ -1,0 +1,24 @@
+{
+  "name": "rarevo-backend",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RAREVO backend API (Next.js + Neon PostgreSQL)",
+  "scripts": {
+    "dev": "next dev -p 4000",
+    "build": "next build",
+    "start": "next start -p ${PORT:-4000}",
+    "db:init": "node scripts/init-db.js",
+    "admin:create": "node scripts/create-admin.js",
+    "test-mail": "node scripts/test-mail.js"
+  },
+  "engines": {
+    "node": ">=18.18"
+  },
+  "dependencies": {
+    "next": "^15.0.0",
+    "pg": "^8.23.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

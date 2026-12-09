@@ -20,6 +20,7 @@ const DATA = {
   'orders/route.js GET': 'orders.read',
   'orders/route.js POST': 'orders.write',
   'orders/[id]/route.js PATCH': 'orders.write',
+  'orders/[id]/proof/route.js GET': 'orders.read',
   'push/route.js GET': 'orders.read',
   'push/route.js POST': 'orders.read',
   'push/route.js DELETE': 'orders.read',

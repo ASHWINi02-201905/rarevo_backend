@@ -34,6 +34,13 @@ Product photos: the `uploads/products/` folder is empty on purpose. Products tha
 - Stock: set a product's stock to 5 in admin. After 5 are sold it becomes Out of stock and checkout is blocked. Blank stock means unlimited.
 - Admin cart: `POST /api/admin/orders` places walk-in / phone orders and reduces stock.
 
+## Payment proof (upload a screenshot / receipt)
+- A new checkout method, **Bank transfer / UPI (upload proof)**, is always offered. The customer pays by UPI or bank transfer, uploads a screenshot or photo of the receipt, and **Place order stays disabled until an image is added** (the backend also refuses the order without a valid image).
+- Run `npm run db:init` once: it adds `orders.payment_proof`. The image is stored in Neon (shrunk in the browser to roughly 100-400 KB), so it survives Render restarts.
+- The order is created as **Order placed / Payment pending**. In the admin panel open Orders, press **View payment proof**, check the amount and reference, then set Payment to **Paid**.
+- `GET /api/admin/orders/:id/proof` returns the image to staff with the `orders.read` permission only. Order lists only carry a `hasProof` flag, never the image.
+- Optional: set `window.RV_PAY_INFO` in the store's `config.js` (your UPI ID / bank details) to show it above the upload box.
+
 ## Deploy checklist (Render + Neon)
 1. Backend: push the contents of this folder to the GitHub repository root, then create a Render Web Service from `render.yaml`. Set `DATABASE_URL` to your existing Neon connection string, and provide a strong `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 2. The start command runs the idempotent database initialization and first-admin creation before starting Next.js. The first admin is created only if no admin exists.

@@ -178,3 +178,6 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   created_at  BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS push_subscriptions_admin_idx ON push_subscriptions (admin_id);
+
+-- Payment proof (screenshot / receipt) uploaded at checkout for the manual "upload proof" payment method
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_proof TEXT NOT NULL DEFAULT '';

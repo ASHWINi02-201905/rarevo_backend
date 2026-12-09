@@ -31,6 +31,7 @@ export const GET = route(async ({ req }) => {
     promo: o.promo,
     status: o.status,
     paymentStatus: o.payment_status,
+    hasProof: !!o.payment_proof,
     paidAt: o.paid_at == null ? null : Number(o.paid_at),
     courier: o.courier || '',
     trackingId: o.tracking_id || '',

@@ -123,3 +123,30 @@ CREATE TABLE IF NOT EXISTS admin_audit (
   created_at   BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS admin_audit_created_idx ON admin_audit (created_at DESC);
+
+-- Customer account: profile details, saved addresses and order tracking (safe to re-run)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone     TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS alt_phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS gender    TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS birthday  TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS location  TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS addresses (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  name        TEXT NOT NULL DEFAULT '',
+  phone       TEXT NOT NULL DEFAULT '',
+  line        TEXT NOT NULL DEFAULT '',
+  city        TEXT NOT NULL DEFAULT '',
+  state       TEXT NOT NULL DEFAULT '',
+  pin         TEXT NOT NULL DEFAULT '',
+  kind        TEXT NOT NULL DEFAULT 'Home',
+  is_default  BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS addresses_user_idx ON addresses (user_id, created_at);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier      TEXT  NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_id  TEXT  NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_url TEXT  NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS status_log   JSONB NOT NULL DEFAULT '[]'::jsonb;  -- [{ "status": "shipped", "at": 1700000000000 }]

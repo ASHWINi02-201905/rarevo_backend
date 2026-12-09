@@ -2,6 +2,7 @@ import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
 import { requireUser, str, PAYMENTS } from '@/lib/store.js';
 import { createOrder, expireStale, orderOut } from '@/lib/orders.js';
+import { notifyNewOrder } from '@/lib/notify.js';
 import { gatewayOn, keyId, createGatewayOrder } from '@/lib/payments.js';
 
 /* Place an order.
@@ -46,6 +47,7 @@ export const POST = route(async ({ req }) => {
       };
     }
     await client.query('COMMIT');
+    if (cod) notifyNewOrder(order.id);   // online orders are announced once the payment is confirmed
     return { order: orderOut(order), gateway };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});

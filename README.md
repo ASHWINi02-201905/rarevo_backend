@@ -141,3 +141,35 @@ unset ROLES_TEST_EMAIL ROLES_TEST_PASSWORD
 ```
 
 What stays behind in test: four disabled `roles-test-...@example.invalid` admins per run, their audit rows and some sessions. Listing orders can also expire old unpaid orders and restore their stock. If you interrupt the script, disable any temporary admins that are still active. Admin creation is limited to 10 per 10 minutes per Owner, so after repeated runs wait or restart the server.
+
+## New-order alerts (WhatsApp + admin push)
+
+Every **website** order (Cash on delivery when placed, online orders once payment is confirmed) sends:
+
+1. a WhatsApp message to the RAREVO number(s) in `WHATSAPP_TO`, and
+2. a push notification to every admin browser that pressed **🔔 Enable alerts** in the admin panel.
+
+Each order is announced once (`orders.notified_at`). A failed alert never blocks or fails the order. Orders placed from the admin cart do not trigger alerts.
+
+**WhatsApp (Meta WhatsApp Business Cloud API)** — set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TO` (e.g. `919876543210`, comma separated for several). WhatsApp only lets a business message someone first with an approved *template*, so create one (category Utility) with 7 body variables and set `WHATSAPP_TEMPLATE`:
+
+`New order {{1}} from {{2}} ({{3}}). Items: {{4}}. Total {{5}}, {{6}}. Deliver to: {{7}}`
+
+Without a template a plain text message is sent, which WhatsApp delivers only if the receiving number messaged the API number in the last 24 hours. The receiving number must be different from the API sender number.
+
+**Admin push** — run `npx web-push generate-vapid-keys` once and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (and optionally `VAPID_SUBJECT`). On iPhone, the admin panel must be added to the Home Screen first. Without keys, the panel still checks for new orders every 30 seconds while it is open.
+
+Run `npm run db:init` after deploying (it runs automatically in `render.yaml`'s start command).
+
+## Negotiated orders (admin cart: WhatsApp / phone / walk-in)
+
+`POST /api/admin/orders` accepts, besides the existing fields:
+
+| Field | Meaning |
+| --- | --- |
+| `channel` | `whatsapp`, `phone` or `walkin` |
+| `items[].negotiatedPrice` | Agreed unit price, 0 up to the list price |
+| `negotiation.extraDiscount` | Flat rupees off the whole order |
+| `negotiation.note` | Why (max 300 characters) |
+
+The server recomputes every total and rejects a price above list price or a discount above the order value. The order stores the list-price total (`list_total`), the saving (`negotiation_discount`), the note and the admin who agreed it (`negotiated_by`). A promo code is not combined with a negotiated price.

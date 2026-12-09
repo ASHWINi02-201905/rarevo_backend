@@ -150,3 +150,31 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier      TEXT  NOT NULL DEFAULT 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_id  TEXT  NOT NULL DEFAULT '';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_url TEXT  NOT NULL DEFAULT '';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS status_log   JSONB NOT NULL DEFAULT '[]'::jsonb;  -- [{ "status": "shipped", "at": 1700000000000 }]
+
+-- ============================================================
+-- Order notifications + negotiated (WhatsApp / phone) orders (safe to re-run)
+-- ============================================================
+-- Orders that existed before notifications were added are marked as already notified, so they never trigger a message.
+-- Runs once only: it is skipped when the column already exists.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'notified_at') THEN
+    ALTER TABLE orders ADD COLUMN notified_at BIGINT;
+    UPDATE orders SET notified_at = created_at;
+  END IF;
+END $$;
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel              TEXT    NOT NULL DEFAULT '';   -- whatsapp | phone | walkin (admin-placed orders)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS list_total           INTEGER;                       -- total at list price, before any negotiation
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS negotiation_discount INTEGER NOT NULL DEFAULT 0;    -- rupees given off through negotiation
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS negotiation_note     TEXT    NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS negotiated_by        TEXT    NOT NULL DEFAULT '';   -- admin email who agreed the price
+
+-- Browsers that subscribed to push notifications in the admin panel
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint    TEXT PRIMARY KEY,
+  admin_id    TEXT NOT NULL,
+  p256dh      TEXT NOT NULL,
+  auth        TEXT NOT NULL,
+  created_at  BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS push_subscriptions_admin_idx ON push_subscriptions (admin_id);

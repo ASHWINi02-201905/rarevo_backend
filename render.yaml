@@ -43,3 +43,27 @@ services:
 
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+
+      - key: WHATSAPP_TOKEN
+        sync: false
+
+      - key: WHATSAPP_PHONE_ID
+        sync: false
+
+      - key: WHATSAPP_TO
+        sync: false
+
+      - key: WHATSAPP_TEMPLATE
+        sync: false
+
+      - key: WHATSAPP_TEMPLATE_LANG
+        sync: false
+
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+
+      - key: VAPID_SUBJECT
+        sync: false

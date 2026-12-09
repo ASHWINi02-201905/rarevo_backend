@@ -2,6 +2,7 @@ import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
 import { requireUser } from '@/lib/store.js';
 import { markPaid, ORDER_COLS, orderOut } from '@/lib/orders.js';
+import { notifyNewOrder } from '@/lib/notify.js';
 import { verifyPayment } from '@/lib/payments.js';
 
 // Called by the store after Razorpay Checkout succeeds. Confirms the signature, then marks the order paid.
@@ -20,6 +21,7 @@ export const POST = route(async ({ req }) => {
     const result = await markPaid(client, o, String(b.razorpay_payment_id));
     const out = await client.query(`SELECT ${ORDER_COLS} FROM orders WHERE id=$1`, [o.id]);
     await client.query('COMMIT');
+    if (result === 'paid' || result === 'already') notifyNewOrder(o.id);
     if (result === 'refund_due') throw new HttpError(409, 'Your payment was received but the item just sold out. We will refund you shortly.');
     return { order: orderOut(out.rows[0]) };
   } catch (e) {

@@ -12,7 +12,11 @@ export const GET = route(async ({ req }) => {
   await requirePermission(req, 'orders.read');
 
   await expireStale();
-  const { rows } = await pool.query(`SELECT ${ORDER_COLS} FROM orders ORDER BY created_at DESC`);
+  // ?since=<ms> returns only orders created or paid after that time (used by the admin panel's new-order check).
+  const since = Number(new URL(req.url).searchParams.get('since')) || 0;
+  const { rows } = since > 0
+    ? await pool.query(`SELECT ${ORDER_COLS} FROM orders WHERE created_at > $1 OR paid_at > $1 ORDER BY created_at DESC`, [since])
+    : await pool.query(`SELECT ${ORDER_COLS} FROM orders ORDER BY created_at DESC`);
 
   return { orders: rows.map(orderOut) };
 });
@@ -20,7 +24,7 @@ export const GET = route(async ({ req }) => {
 /* Admin cart checkout: the admin builds a cart of products (walk-in / phone / WhatsApp order) and places it.
    Stock is reduced exactly like a store order. */
 export const POST = route(async ({ req }) => {
-  await requirePermission(req, 'orders.write');
+  const admin = await requirePermission(req, 'orders.write');
   const b = await readJson(req, 50e3);
   const c = b.customer || {};
   const ship = { name: str(c.name, 80), phone: str(c.phone, 15), address: str(c.address, 300), city: str(c.city, 80), pin: str(c.pin, 6) };
@@ -29,6 +33,11 @@ export const POST = route(async ({ req }) => {
   const payment = ADMIN_PAYMENTS.includes(b.payment) ? b.payment : 'Cash';
   const cod = payment === 'Cash on delivery';
   const paid = !cod && !!b.paid;
+  const channel = ['whatsapp', 'phone', 'walkin'].includes(b.channel) ? b.channel : '';
+  // Negotiation: agreed per-item prices (items[].negotiatedPrice) and/or a flat extra discount. Validated again in createOrder.
+  const ng = b.negotiation || {};
+  const hasNeg = Number(ng.extraDiscount) > 0 || (Array.isArray(b.items) && b.items.some(i => i && i.negotiatedPrice !== undefined && i.negotiatedPrice !== null && i.negotiatedPrice !== ''));
+  const negotiate = hasNeg ? { extraDiscount: ng.extraDiscount, note: ng.note, by: admin.email || admin.name || String(admin.id) } : null;
 
   const client = await pool.connect();
   try {
@@ -36,7 +45,7 @@ export const POST = route(async ({ req }) => {
     const order = await createOrder(client, {
       user: null, email: c.email, shipping: ship, items: b.items, promo: b.promo, payment,
       status: 'placed', paymentStatus: cod ? 'cod' : paid ? 'paid' : 'pending',
-      provider: cod ? 'cod' : 'manual', source: 'admin', noShipping: !!b.noShipping
+      provider: cod ? 'cod' : 'manual', source: 'admin', noShipping: !!b.noShipping, channel, negotiate
     });
     await client.query('COMMIT');
     return { order: orderOut(order) };

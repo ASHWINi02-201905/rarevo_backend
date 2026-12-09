@@ -1,9 +1,9 @@
-
 /*
- * Creates the first Rarevo admin automatically.
- * Uses ADMIN_EMAIL and ADMIN_PASSWORD from Render environment variables.
+ * Creates the FIRST admin (an Owner) from ADMIN_EMAIL / ADMIN_PASSWORD. Safe to run on every start.
+ *  - If ANY admin already exists, it does nothing: it never promotes, edits or adds an account.
+ *  - Otherwise it creates exactly one account, with the Owner role set explicitly.
+ *  - A database lock makes sure two starting instances cannot both create one.
  */
-
 import crypto from 'node:crypto';
 import pool from '../lib/postgres.js';
 import * as auth from '../lib/auth.js';
@@ -11,33 +11,41 @@ import cfg from '../lib/config.js';
 
 try {
   if (!cfg.ADMIN_EMAIL || !cfg.ADMIN_PASSWORD) {
-    throw new Error('ADMIN_EMAIL or ADMIN_PASSWORD is missing in Render.');
+    throw new Error('ADMIN_EMAIL or ADMIN_PASSWORD is missing in the environment.');
   }
 
-  const { rows } = await pool.query(
-    'SELECT COUNT(*)::int AS n FROM admins'
-  );
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [727001]);
 
-  if (rows[0].n > 0) {
-    console.log('Admin already exists. No new account created.');
-  } else {
-    const id = 'a' + crypto.randomUUID();
+    const { rows } = await client.query('SELECT COUNT(*)::int AS n FROM admins');
 
-    await pool.query(
-      `INSERT INTO admins
-       (id, name, email, password, must_change, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [
-        id,
-        'Admin',
-        cfg.ADMIN_EMAIL.toLowerCase().trim(),
-        auth.hashPassword(cfg.ADMIN_PASSWORD),
-        false,
-        Date.now()
-      ]
-    );
-
-    console.log('Rarevo admin account created:', cfg.ADMIN_EMAIL);
+    if (rows[0].n > 0) {
+      await client.query('COMMIT');
+      console.log('An admin already exists. No account was created or changed.');
+    } else {
+      await client.query(
+        `INSERT INTO admins (id, name, email, password, must_change, role, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          'a' + crypto.randomUUID(),
+          'Admin',
+          cfg.ADMIN_EMAIL.toLowerCase().trim(),
+          auth.hashPassword(cfg.ADMIN_PASSWORD),
+          false,
+          'owner',
+          Date.now()
+        ]
+      );
+      await client.query('COMMIT');
+      console.log('Rarevo Owner account created:', cfg.ADMIN_EMAIL);
+    }
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
   }
 } catch (error) {
   console.error('Admin creation failed:', error.message);

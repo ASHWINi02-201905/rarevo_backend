@@ -3,7 +3,7 @@ import { route, readJson } from '@/lib/http.js';
 import crypto from 'node:crypto';
 import pool from '@/lib/postgres.js';
 import {
-  requireAdmin,
+  requirePermission,
   cleanProduct,
   uniqueHandle,
   productOut,
@@ -13,7 +13,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const GET = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'products.read');
 
   const { rows } = await pool.query(`
     SELECT
@@ -39,7 +39,7 @@ export const GET = route(async ({ req }) => {
 });
 
 export const POST = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'products.write');
 
   const c = cleanProduct(await readJson(req, 200e3));
   await assertCategory(c.category);

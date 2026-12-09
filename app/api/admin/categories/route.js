@@ -1,11 +1,11 @@
 import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
-import { requireAdmin, categoryNames, str } from '@/lib/store.js';
+import { requirePermission, categoryNames, str } from '@/lib/store.js';
 export const dynamic = 'force-dynamic';
 
 // List categories with how many products each has.
 export const GET = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'categories.read');
   const { rows } = await pool.query(
     `SELECT c.name, COUNT(p.id)::int AS products FROM categories c
      LEFT JOIN products p ON p.category = c.name GROUP BY c.name, c.position ORDER BY c.position, c.name`);
@@ -14,7 +14,7 @@ export const GET = route(async ({ req }) => {
 
 // Create a category.
 export const POST = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'categories.manage');
   const b = await readJson(req, 2e3);
   const name = str(b.name, 40).replace(/\s+/g, ' ');
   if (name.length < 2) throw new HttpError(400, 'Enter a category name (at least 2 letters)');
@@ -27,7 +27,7 @@ export const POST = route(async ({ req }) => {
 
 // Delete an empty category.
 export const DELETE = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'categories.manage');
   const b = await readJson(req, 2e3);
   const name = str(b.name, 40);
   const used = await pool.query('SELECT COUNT(*)::int AS n FROM products WHERE category = $1', [name]);

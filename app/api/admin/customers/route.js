@@ -1,11 +1,11 @@
 import { route } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
-import { requireAdmin } from '@/lib/store.js';
+import { requirePermission } from '@/lib/store.js';
 
 export const dynamic = 'force-dynamic';
 
 export const GET = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'customers.read');
   const { rows } = await pool.query(`
     SELECT u.id, u.name, u.email, u.created_at AS "createdAt",
            COUNT(o.id)::int AS orders,

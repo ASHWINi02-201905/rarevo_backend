@@ -1,10 +1,10 @@
 import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
-import { requireAdmin, ORDER_STATUSES } from '@/lib/store.js';
+import { requirePermission, ORDER_STATUSES } from '@/lib/store.js';
 import { ORDER_COLS, orderOut } from '@/lib/orders.js';
 
 export const PATCH = route(async ({ req, params }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'orders.write');
   const b = await readJson(req, 10e3);
   const PAY = ['pending', 'paid', 'cod', 'failed', 'refunded', 'refund_due'];
   if (b.status === undefined && b.paymentStatus === undefined) throw new HttpError(400, 'Nothing to update');

@@ -8,7 +8,7 @@ export const POST = route(async ({ req, ip }) => {
   const b = await readJson(req, 10e3);
   const email = str(b.email, 120).toLowerCase();
   const { rows } = await pool.query(
-    'SELECT id, name, email FROM admins WHERE email = $1 LIMIT 1',
+    'SELECT id, name, email FROM admins WHERE email = $1 AND active = TRUE LIMIT 1',
     [email]
   );
   if (rows[0]) {

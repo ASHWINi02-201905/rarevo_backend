@@ -11,7 +11,7 @@ export const POST = route(async ({ req }) => {
   if (pw === cfg.DEFAULT_PW) throw new HttpError(400, 'Choose a different password.');
   const token = await takeReset('admin', b.token);
   const result = await pool.query(
-    'UPDATE admins SET password = $1, must_change = false WHERE id = $2 RETURNING id',
+    'UPDATE admins SET password = $1, must_change = false WHERE id = $2 AND active = TRUE RETURNING id',
     [auth.hashPassword(pw), token.id]
   );
   if (!result.rowCount) throw new HttpError(400, 'This reset link is invalid or has expired.');

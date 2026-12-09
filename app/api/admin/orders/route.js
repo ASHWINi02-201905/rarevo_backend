@@ -1,7 +1,7 @@
 
 import { route } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
-import { requireAdmin } from '@/lib/store.js';
+import { requirePermission } from '@/lib/store.js';
 import { ORDER_COLS, orderOut, expireStale, createOrder } from '@/lib/orders.js';
 import { readJson, HttpError } from '@/lib/http.js';
 import { ADMIN_PAYMENTS, str } from '@/lib/store.js';
@@ -9,7 +9,7 @@ import { ADMIN_PAYMENTS, str } from '@/lib/store.js';
 export const dynamic = 'force-dynamic';
 
 export const GET = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'orders.read');
 
   await expireStale();
   const { rows } = await pool.query(`SELECT ${ORDER_COLS} FROM orders ORDER BY created_at DESC`);
@@ -20,7 +20,7 @@ export const GET = route(async ({ req }) => {
 /* Admin cart checkout: the admin builds a cart of products (walk-in / phone / WhatsApp order) and places it.
    Stock is reduced exactly like a store order. */
 export const POST = route(async ({ req }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'orders.write');
   const b = await readJson(req, 50e3);
   const c = b.customer || {};
   const ship = { name: str(c.name, 80), phone: str(c.phone, 15), address: str(c.address, 300), city: str(c.city, 80), pin: str(c.pin, 6) };

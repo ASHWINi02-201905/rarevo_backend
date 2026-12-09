@@ -99,3 +99,27 @@ INSERT INTO categories (name, position, created_at) VALUES ('Handbags', 1, 0), (
 -- keep any category already used by a product
 INSERT INTO categories (name, position, created_at)
   SELECT DISTINCT category, 99, 0 FROM products ON CONFLICT DO NOTHING;
+
+-- ============================================================
+-- Admin roles (safe to re-run)
+-- Roles: owner | admin | order_manager | product_manager
+-- Existing admins become 'owner' the first time this runs (they have full access today).
+-- ============================================================
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'owner'
+  CHECK (role IN ('owner', 'admin', 'order_manager', 'product_manager'));
+-- After that one-time backfill, any admin row created without an explicit role gets the normal 'admin' role, not 'owner'.
+ALTER TABLE admins ALTER COLUMN role SET DEFAULT 'admin';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Record of admin-management actions (who created / changed / disabled whom). No foreign keys, so history survives deletions.
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id           BIGSERIAL PRIMARY KEY,
+  actor_id     TEXT NOT NULL,
+  actor_email  TEXT NOT NULL DEFAULT '',
+  action       TEXT NOT NULL,
+  target_id    TEXT NOT NULL DEFAULT '',
+  target_email TEXT NOT NULL DEFAULT '',
+  detail       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at   BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_audit_created_idx ON admin_audit (created_at DESC);

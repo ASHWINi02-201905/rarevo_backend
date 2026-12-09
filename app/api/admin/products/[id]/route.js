@@ -1,12 +1,12 @@
 import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
-import { requireAdmin, cleanProduct, uniqueHandle, productOut, assertCategory } from '@/lib/store.js';
+import { requirePermission, cleanProduct, uniqueHandle, productOut, assertCategory } from '@/lib/store.js';
 
 const fields = `id, handle, name, description, sku, category, price, mrp,
   stock, status, is_new AS "isNew", best_seller AS "bestSeller", trending, aspect, images, created_at AS "createdAt"`;
 
 export const PUT = route(async ({ req, params }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'products.write');
   const found = await pool.query(`SELECT ${fields} FROM products WHERE id = $1 LIMIT 1`, [params.id]);
   const old = found.rows[0];
   if (!old) throw new HttpError(404, 'Product not found');
@@ -24,7 +24,7 @@ export const PUT = route(async ({ req, params }) => {
 });
 
 export const DELETE = route(async ({ req, params }) => {
-  await requireAdmin(req);
+  await requirePermission(req, 'products.write');
   const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING id', [params.id]);
   if (!result.rowCount) throw new HttpError(404, 'Product not found');
   return { deleted: true };

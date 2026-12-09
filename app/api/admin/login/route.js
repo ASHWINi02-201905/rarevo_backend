@@ -10,7 +10,7 @@ export const POST = route(async ({ req, ip }) => {
   const key = ip + '|' + email;
   lockCheck(key);
   const { rows } = await pool.query(
-    'SELECT id, name, email, password, must_change AS "mustChange", created_at AS "createdAt" FROM admins WHERE email = $1 LIMIT 1',
+    'SELECT id, name, email, password, must_change AS "mustChange", role, active, created_at AS "createdAt" FROM admins WHERE email = $1 LIMIT 1',
     [email]
   );
   const a = rows[0];
@@ -18,6 +18,10 @@ export const POST = route(async ({ req, ip }) => {
   if (!a || !ok) {
     lockFail(key);
     throw new HttpError(401, 'Incorrect admin ID or password.');
+  }
+  // Correct password, but an Owner has disabled this account. Only someone who knows the password sees this message.
+  if (a.active === false) {
+    throw new HttpError(401, 'This admin account has been disabled.');
   }
   lockClear(key);
   await pool.query('DELETE FROM sessions WHERE exp <= $1', [Date.now()]);

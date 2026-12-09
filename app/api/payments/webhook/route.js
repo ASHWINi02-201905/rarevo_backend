@@ -20,7 +20,10 @@ export async function POST(req) {
   try {
     await client.query('BEGIN');
     const f = await client.query('SELECT * FROM orders WHERE gateway_order_id=$1 FOR UPDATE', [gwOrder]);
-    if (f.rows[0]) await markPaid(client, f.rows[0], pay.id || '');
+    const o = f.rows[0];
+    // Never trust the event alone: the money received must match the order total.
+    if (o && (!pay.amount || Number(pay.amount) === Math.round(Number(o.total) * 100))) await markPaid(client, o, pay.id || '');
+    else if (o) console.error('webhook amount mismatch', o.id, pay.amount, o.total);
     await client.query('COMMIT');
     return NextResponse.json({ ok: true });
   } catch (e) {

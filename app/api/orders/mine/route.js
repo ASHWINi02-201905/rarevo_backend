@@ -31,6 +31,7 @@ export const GET = route(async ({ req }) => {
     promo: o.promo,
     status: o.status,
     paymentStatus: o.payment_status,
+    paidAt: o.paid_at == null ? null : Number(o.paid_at),
     createdAt: Number(o.created_at)
   }));
 

@@ -9,7 +9,8 @@ import { gatewayOn, keyId, createGatewayOrder } from '@/lib/payments.js';
    - UPI / card / net banking: stock is held, a Razorpay order is created and returned as `gateway`;
      the store opens Razorpay Checkout and then calls /api/payments/verify. */
 export const POST = route(async ({ req }) => {
-  const user = await requireUser(req);
+  // Guests may order. A request that carries a token must still be a valid signed-in user.
+  const user = req.headers.get('authorization') ? await requireUser(req) : null;
   const b = await readJson(req, 50e3);
   const s = b.shipping || {};
   const ship = { name: str(s.name, 80), phone: str(s.phone, 15), address: str(s.address, 300), city: str(s.city, 80), pin: str(s.pin, 6) };
@@ -40,7 +41,7 @@ export const POST = route(async ({ req }) => {
       await client.query('UPDATE orders SET gateway_order_id=$2 WHERE id=$1', [order.id, g.id]);
       gateway = {
         key: keyId(), orderId: g.id, amount: g.amount, currency: g.currency, name: 'RAREVO',
-        prefill: { name: user.name, email: user.email, contact: ship.phone },
+        prefill: { name: user ? user.name : ship.name, email: user ? user.email : '', contact: ship.phone },
         method: { 'UPI': 'upi', 'Credit / debit card': 'card', 'Net banking': 'netbanking' }[payment]
       };
     }

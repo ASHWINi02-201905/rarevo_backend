@@ -5,12 +5,13 @@ import { releaseOrder } from '@/lib/orders.js';
 
 // Customer closed the payment window or the payment failed: give the held stock back.
 export const POST = route(async ({ req }) => {
-  const user = await requireUser(req);
+  // Guests may order. A request that carries a token must still be a valid signed-in user.
+  const user = req.headers.get('authorization') ? await requireUser(req) : null;
   const b = await readJson(req, 5e3);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const f = await client.query('SELECT * FROM orders WHERE id=$1 AND user_id=$2 FOR UPDATE', [String(b.orderId || ''), user.id]);
+    const f = await client.query('SELECT * FROM orders WHERE id=$1 AND user_id IS NOT DISTINCT FROM $2 FOR UPDATE', [String(b.orderId || ''), user ? user.id : null]);
     const o = f.rows[0];
     if (!o) throw new HttpError(404, 'Order not found');
     await releaseOrder(client, { id: o.id, status: o.status, items: o.items }, 'failed');

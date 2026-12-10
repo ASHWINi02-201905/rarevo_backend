@@ -181,3 +181,19 @@ CREATE INDEX IF NOT EXISTS push_subscriptions_admin_idx ON push_subscriptions (a
 
 -- Payment proof (screenshot / receipt) uploaded at checkout for the manual "upload proof" payment method
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_proof TEXT NOT NULL DEFAULT '';
+
+-- Discount / promo codes managed from the admin panel (Discounts page). RAREVO10 is created once, only when the table is first made.
+DO $$ BEGIN
+  IF to_regclass('public.promo_codes') IS NULL THEN
+    CREATE TABLE promo_codes (
+      code        TEXT PRIMARY KEY,
+      percent     INTEGER NOT NULL,
+      min_order   INTEGER NOT NULL DEFAULT 0,
+      max_uses    INTEGER,
+      expires_at  BIGINT,
+      active      BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at  BIGINT NOT NULL
+    );
+    INSERT INTO promo_codes (code, percent, created_at) VALUES ('RAREVO10', 10, (extract(epoch from now()) * 1000)::bigint);
+  END IF;
+END $$;

@@ -14,7 +14,7 @@ export const POST = route(async ({ req }) => {
     const f = await client.query('SELECT * FROM orders WHERE id=$1 AND user_id IS NOT DISTINCT FROM $2 FOR UPDATE', [String(b.orderId || ''), user ? user.id : null]);
     const o = f.rows[0];
     if (!o) throw new HttpError(404, 'Order not found');
-    await releaseOrder(client, { id: o.id, status: o.status, items: o.items }, 'failed');
+    await releaseOrder(client, { id: o.id, status: o.status, items: o.items, promo: o.promo }, 'failed');
     await client.query('COMMIT');
     return { ok: true };
   } catch (e) {

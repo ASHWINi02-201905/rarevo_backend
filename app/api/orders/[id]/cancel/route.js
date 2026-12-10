@@ -2,6 +2,7 @@ import { route, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
 import { requireUser } from '@/lib/store.js';
 import { restock } from '@/lib/orders.js';
+import { redeemPromo } from '@/lib/promos.js';
 export const dynamic = 'force-dynamic';
 
 // A signed-in customer cancels their own order, only while it has not been packed or shipped.
@@ -19,6 +20,7 @@ export const POST = route(async ({ req, params }) => {
         : 'This order is already being processed. Please chat with us to cancel it.');
     }
     await restock(client, Array.isArray(o.items) ? o.items : []);
+    if (o.promo) await redeemPromo(client, o.promo, -1);   // a cancelled order does not use up the code
     // Money already received must be refunded; the store owner sees "refund due" in the admin panel.
     const pay = o.payment_status === 'paid' ? 'refund_due' : o.payment_status;
     await client.query(

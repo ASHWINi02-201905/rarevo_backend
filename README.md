@@ -180,3 +180,7 @@ Run `npm run db:init` after deploying (it runs automatically in `render.yaml`'s 
 | `negotiation.note` | Why (max 300 characters) |
 
 The server recomputes every total and rejects a price above list price or a discount above the order value. The order stores the list-price total (`list_total`), the saving (`negotiation_discount`), the note and the admin who agreed it (`negotiated_by`). A promo code is not combined with a negotiated price.
+
+## Discount codes
+Codes are managed in the admin panel (Discounts page): add, pause, edit, set a minimum order, a usage limit and start/expiry dates. They are stored in the `promo_codes` table, created by `npm run db:init` (the old `RAREVO10` code is copied in). Until `db:init` has run, `RAREVO10` keeps working from `lib/config.js`.
+Endpoints: `GET/POST /api/admin/promos`, `PATCH/DELETE /api/admin/promos/[code]` (Owner and Admin roles). Offline test: `node scripts/test-promos.js`.

@@ -181,3 +181,27 @@ CREATE INDEX IF NOT EXISTS push_subscriptions_admin_idx ON push_subscriptions (a
 
 -- Payment proof (screenshot / receipt) uploaded at checkout for the manual "upload proof" payment method
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_proof TEXT NOT NULL DEFAULT '';
+
+-- ============================================================
+-- Discount codes managed from the admin panel (safe to re-run)
+-- ============================================================
+-- Created once. The existing RAREVO10 code is copied in so customers lose nothing; after that, codes live in the admin panel.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'promo_codes') THEN
+    CREATE TABLE promo_codes (
+      code        TEXT PRIMARY KEY,                                  -- upper-case, e.g. FESTIVE15
+      percent     INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 90), -- percentage off the item subtotal
+      description TEXT    NOT NULL DEFAULT '',
+      active      BOOLEAN NOT NULL DEFAULT TRUE,
+      min_order   INTEGER NOT NULL DEFAULT 0,                        -- minimum item subtotal in rupees (0 = none)
+      max_uses    INTEGER,                                           -- NULL = unlimited
+      used_count  INTEGER NOT NULL DEFAULT 0,
+      starts_at   BIGINT,                                            -- ms since epoch, NULL = already started
+      expires_at  BIGINT,                                            -- ms since epoch, NULL = never expires
+      created_by  TEXT    NOT NULL DEFAULT '',
+      created_at  BIGINT  NOT NULL
+    );
+    INSERT INTO promo_codes (code, percent, description, created_by, created_at)
+    VALUES ('RAREVO10', 10, 'Original store code', 'system', (extract(epoch FROM now()) * 1000)::bigint);
+  END IF;
+END $$;

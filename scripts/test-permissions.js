@@ -16,6 +16,8 @@ const expected = {
   'orders.write':      ['owner', 'admin', 'order_manager'],
   'customers.read':    ['owner', 'admin'],
   'stats.read':        ['owner', 'admin'],
+  'discounts.read':    ['owner', 'admin'],
+  'discounts.manage':  ['owner', 'admin'],
   'admins.manage':     ['owner']
 };
 

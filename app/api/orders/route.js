@@ -1,7 +1,7 @@
 import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
 import { requireUser, str, PAYMENTS } from '@/lib/store.js';
-import { createOrder, expireStale, orderOut, cleanProof } from '@/lib/orders.js';
+import { createOrder, expireStale, orderOut } from '@/lib/orders.js';
 import { notifyNewOrder } from '@/lib/notify.js';
 import { gatewayOn, keyId, createGatewayOrder } from '@/lib/payments.js';
 
@@ -12,7 +12,7 @@ import { gatewayOn, keyId, createGatewayOrder } from '@/lib/payments.js';
 export const POST = route(async ({ req }) => {
   // Guests may order. A request that carries a token must still be a valid signed-in user.
   const user = req.headers.get('authorization') ? await requireUser(req) : null;
-  const b = await readJson(req, 2e6);   // larger because the payment-proof image is attached
+  const b = await readJson(req, 100e3);
   const s = b.shipping || {};
   const ship = { name: str(s.name, 80), phone: str(s.phone, 15), address: str(s.address, 300), city: str(s.city, 80), pin: str(s.pin, 6) };
 
@@ -22,8 +22,6 @@ export const POST = route(async ({ req }) => {
 
   const payment = PAYMENTS.includes(b.payment) ? b.payment : 'Cash on delivery';
   const cod = payment === 'Cash on delivery';
-  // Every store order must carry a payment proof (screenshot / receipt) added in the cart.
-  const proof = cleanProof(b.paymentProof);
   if (!cod && !gatewayOn()) throw new HttpError(503, 'Online payment is not available right now. Please choose Cash on delivery.');
 
   await expireStale();
@@ -36,8 +34,6 @@ export const POST = route(async ({ req }) => {
       paymentStatus: cod ? 'cod' : 'pending',
       provider: cod ? 'cod' : 'razorpay', source: 'store'
     });
-    await client.query('UPDATE orders SET payment_proof=$2 WHERE id=$1', [order.id, proof]);
-    order.hasProof = true;
 
     let gateway = null;
     if (!cod) {

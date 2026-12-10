@@ -3,7 +3,7 @@ import pool from '@/lib/postgres.js';
 import { requirePermission } from '@/lib/store.js';
 export const dynamic = 'force-dynamic';
 
-// Staff only: returns the payment proof image (a data URL) uploaded by the customer at checkout.
+// Staff only: returns the payment proof image (a data URL) added by staff in the admin cart.
 export const GET = route(async ({ req, params }) => {
   await requirePermission(req, 'orders.read');
   const { rows } = await pool.query('SELECT payment_proof FROM orders WHERE id = $1', [params.id]);

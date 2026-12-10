@@ -2,7 +2,7 @@
 import { route } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
 import { requirePermission } from '@/lib/store.js';
-import { ORDER_COLS, orderOut, expireStale, createOrder } from '@/lib/orders.js';
+import { ORDER_COLS, orderOut, expireStale, createOrder, cleanProof } from '@/lib/orders.js';
 import { readJson, HttpError } from '@/lib/http.js';
 import { ADMIN_PAYMENTS, str } from '@/lib/store.js';
 
@@ -25,7 +25,7 @@ export const GET = route(async ({ req }) => {
    Stock is reduced exactly like a store order. */
 export const POST = route(async ({ req }) => {
   const admin = await requirePermission(req, 'orders.write');
-  const b = await readJson(req, 50e3);
+  const b = await readJson(req, 2e6);   // larger because an optional payment-proof image can be attached
   const c = b.customer || {};
   const ship = { name: str(c.name, 80), phone: str(c.phone, 15), address: str(c.address, 300), city: str(c.city, 80), pin: str(c.pin, 6) };
   if (!ship.name) throw new HttpError(400, 'Enter the customer name');
@@ -33,6 +33,7 @@ export const POST = route(async ({ req }) => {
   const payment = ADMIN_PAYMENTS.includes(b.payment) ? b.payment : 'Cash';
   const cod = payment === 'Cash on delivery';
   const paid = !cod && !!b.paid;
+  const proof = cleanProof(b.paymentProof);   // optional screenshot of the payment, added in the admin cart
   const channel = ['whatsapp', 'phone', 'walkin'].includes(b.channel) ? b.channel : '';
   // Negotiation: agreed per-item prices (items[].negotiatedPrice) and/or a flat extra discount. Validated again in createOrder.
   const ng = b.negotiation || {};
@@ -47,6 +48,10 @@ export const POST = route(async ({ req }) => {
       status: 'placed', paymentStatus: cod ? 'cod' : paid ? 'paid' : 'pending',
       provider: cod ? 'cod' : 'manual', source: 'admin', noShipping: !!b.noShipping, channel, negotiate
     });
+    if (proof) {
+      await client.query('UPDATE orders SET payment_proof=$2 WHERE id=$1', [order.id, proof]);
+      order.hasProof = true;
+    }
     await client.query('COMMIT');
     return { order: orderOut(order) };
   } catch (e) {

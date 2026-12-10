@@ -10,7 +10,8 @@
     "start": "next start -p ${PORT:-4000}",
     "db:init": "node scripts/init-db.js",
     "admin:create": "node scripts/create-admin.js",
-    "test-mail": "node scripts/test-mail.js"
+    "test-mail": "node scripts/test-mail.js",
+    "import:shopify": "node scripts/import-shopify.js"
   },
   "engines": {
     "node": ">=18.18"

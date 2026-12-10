@@ -1,9 +1,10 @@
 import { route } from '@/lib/http.js';
 import { gatewayOn } from '@/lib/payments.js';
+import { availableMethods } from '@/lib/settings.js';
 export const dynamic = 'force-dynamic';
 
-// Tells the store which payment methods to show.
+// Tells the store which payment methods to show (admin's choice, online ones only when the gateway is connected).
 export const GET = route(async () => {
-  const online = gatewayOn();
-  return { online, methods: online ? ['UPI', 'Credit / debit card', 'Net banking', 'Cash on delivery'] : ['Cash on delivery'] };
+  const methods = await availableMethods();
+  return { online: gatewayOn() && methods.some(m => m !== 'Cash on delivery'), methods };
 });

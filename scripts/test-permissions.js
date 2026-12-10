@@ -18,6 +18,7 @@ const expected = {
   'stats.read':        ['owner', 'admin'],
   'discounts.read':    ['owner', 'admin'],
   'discounts.manage':  ['owner', 'admin'],
+  'settings.manage':   ['owner', 'admin'],
   'admins.manage':     ['owner']
 };
 

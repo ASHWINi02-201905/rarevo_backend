@@ -36,7 +36,9 @@ const DATA = {
   'discounts/route.js GET': 'discounts.read',
   'discounts/route.js POST': 'discounts.manage',
   'discounts/route.js PATCH': 'discounts.manage',
-  'discounts/route.js DELETE': 'discounts.manage'
+  'discounts/route.js DELETE': 'discounts.manage',
+  'settings/route.js GET': 'settings.manage',
+  'settings/route.js PUT': 'settings.manage'
 };
 // Account routes: any signed-in admin, whatever the role.
 const ACCOUNT = { 'me/route.js': 'any', 'logout/route.js': 'any', 'password/route.js': 'any' };

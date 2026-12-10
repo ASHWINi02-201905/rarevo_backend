@@ -1,5 +1,6 @@
 import { route, readJson, HttpError } from '@/lib/http.js';
 import pool from '@/lib/postgres.js';
+import { availableMethods } from '@/lib/settings.js';
 import { requireUser, str, PAYMENTS } from '@/lib/store.js';
 import { createOrder, expireStale, orderOut } from '@/lib/orders.js';
 import { notifyNewOrder } from '@/lib/notify.js';
@@ -21,6 +22,7 @@ export const POST = route(async ({ req }) => {
   if (!/^[0-9]{6}$/.test(ship.pin)) throw new HttpError(400, 'Enter a 6-digit PIN code');
 
   const payment = PAYMENTS.includes(b.payment) ? b.payment : 'Cash on delivery';
+  if (!(await availableMethods()).includes(payment)) throw new HttpError(400, payment + ' is not available right now. Please choose another payment method.');
   const cod = payment === 'Cash on delivery';
   if (!cod && !gatewayOn()) throw new HttpError(503, 'Online payment is not available right now. Please choose Cash on delivery.');
 

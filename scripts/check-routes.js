@@ -13,6 +13,7 @@ const DATA = {
   'products/route.js POST': 'products.write',
   'products/[id]/route.js PUT': 'products.write',
   'products/[id]/route.js DELETE': 'products.write',
+  'products/bulk/route.js POST': 'products.write',
   'categories/route.js GET': 'categories.read',
   'categories/route.js POST': 'categories.manage',
   'categories/route.js DELETE': 'categories.manage',

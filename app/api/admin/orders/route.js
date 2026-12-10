@@ -33,7 +33,10 @@ export const POST = route(async ({ req }) => {
   const payment = ADMIN_PAYMENTS.includes(b.payment) ? b.payment : 'Cash';
   const cod = payment === 'Cash on delivery';
   const paid = !cod && !!b.paid;
-  const proof = cleanProof(b.paymentProof);   // optional screenshot of the payment, added in the admin cart
+  const proof = cleanProof(b.paymentProof);   // screenshot of the payment, added in the admin cart
+  if (['UPI', 'Credit / debit card', 'Net banking'].includes(payment) && !proof) {
+    throw new HttpError(400, 'Add the payment proof screenshot for online payments');
+  }
   const channel = ['whatsapp', 'phone', 'walkin'].includes(b.channel) ? b.channel : '';
   // Negotiation: agreed per-item prices (items[].negotiatedPrice) and/or a flat extra discount. Validated again in createOrder.
   const ng = b.negotiation || {};
